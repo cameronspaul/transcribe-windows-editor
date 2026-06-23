@@ -147,7 +147,7 @@ window.Timeline = (function() {
                 return;
             }
             
-            // Clicked empty tracks area -> start rubber-band selection
+            // Clicked empty tracks area -> start rubber-band selection only
             if (tracksElement.contains(e.target)) {
                 // Record rubber-band start position
                 rubberBandPending = true;
@@ -156,12 +156,6 @@ window.Timeline = (function() {
                 rubberBandStartClientY = e.clientY;
                 const tracksRect = tracksElement.getBoundingClientRect();
                 rubberBandStartRelY = e.clientY - tracksRect.top;
-                
-                // Seek playhead on click (will be cancelled if drag-select activates)
-                const targetTime = clickX / pxPerSec;
-                updatePlayhead(targetTime);
-                emit('seek-throttled', targetTime);
-                startDrag('playhead', null, clientX);
             }
         });
         
@@ -172,17 +166,13 @@ window.Timeline = (function() {
                 const dx = Math.abs(e.clientX - rubberBandStartClientX);
                 const dy = Math.abs(e.clientY - rubberBandStartClientY);
                 if (dx > 5 || dy > 5) {
-                    // Activate rubber-band: cancel the playhead drag that was started
                     rubberBandPending = false;
                     isRubberBanding = true;
-                    isDragging = false;
-                    dragType = null;
                     document.body.style.cursor = 'crosshair';
                     
                     // Clear current selection when starting a fresh drag-select
                     emit('select', { id: null, ctrlKey: false, shiftKey: false });
                     
-                    // Create rubber-band DOM element
                     createRubberBandEl();
                 }
             }
