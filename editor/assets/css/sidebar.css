@@ -71,8 +71,7 @@
 
 .subtitle-card.active {
     border-color: var(--accent-primary);
-    background-color: rgba(0, 240, 255, 0.03);
-    box-shadow: 0 0 12px rgba(0, 240, 255, 0.05);
+    background-color: rgba(217, 119, 6, 0.04);
 }
 
 .subtitle-card-header {
@@ -128,7 +127,7 @@
 
 .subtitle-delete-btn:hover {
     color: var(--accent-danger);
-    background-color: rgba(255, 56, 96, 0.1);
+    background-color: rgba(239, 68, 68, 0.1);
 }
 
 /* Subtitle Content Input Area */

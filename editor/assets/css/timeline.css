@@ -184,9 +184,9 @@
 .timeline-block {
     position: absolute;
     height: 42px;
-    background: linear-gradient(135deg, rgba(0, 240, 255, 0.25) 0%, rgba(162, 0, 255, 0.25) 100%);
+    background-color: rgba(217, 119, 6, 0.15);
     border: 1px solid var(--accent-primary);
-    border-radius: 6px;
+    border-radius: 4px;
     color: var(--text-primary);
     display: flex;
     align-items: center;
@@ -198,7 +198,7 @@
     text-overflow: ellipsis;
     cursor: grab;
     z-index: 10;
-    transition: box-shadow var(--transition-fast), border-color var(--transition-fast);
+    transition: background-color var(--transition-fast), border-color var(--transition-fast);
 }
 
 .timeline-block:active {
@@ -206,9 +206,8 @@
 }
 
 .timeline-block.active {
-    background: linear-gradient(135deg, rgba(0, 240, 255, 0.45) 0%, rgba(162, 0, 255, 0.45) 100%);
+    background-color: rgba(217, 119, 6, 0.35);
     border-color: #ffffff;
-    box-shadow: 0 0 10px rgba(0, 240, 255, 0.3);
     z-index: 20;
 }
 

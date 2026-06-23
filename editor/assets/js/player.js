@@ -194,16 +194,14 @@ window.MediaPlayer = (function() {
             animationFrameId = null;
         }
         
-        // Clear canvas to dark gradient
+        // Clear canvas to dark solid background
         if (canvasCtx && visualizerCanvas) {
             const w = visualizerCanvas.width;
             const h = visualizerCanvas.height;
             canvasCtx.clearRect(0, 0, w, h);
             
-            const gradient = canvasCtx.createRadialGradient(w/2, h/2, 0, w/2, h/2, Math.max(w, h)/2);
-            gradient.addColorStop(0, '#1a1c24');
-            gradient.addColorStop(1, '#0c0d12');
-            canvasCtx.fillStyle = gradient;
+            const bgApp = getComputedStyle(document.documentElement).getPropertyValue('--bg-app').trim() || '#121316';
+            canvasCtx.fillStyle = bgApp;
             canvasCtx.fillRect(0, 0, w, h);
         }
     }
@@ -217,10 +215,8 @@ window.MediaPlayer = (function() {
         const h = visualizerCanvas.height;
         
         // Setup base background
-        const bgGradient = canvasCtx.createRadialGradient(w/2, h/2, 0, w/2, h/2, Math.max(w, h)/2);
-        bgGradient.addColorStop(0, '#1a1c24');
-        bgGradient.addColorStop(1, '#0c0d12');
-        canvasCtx.fillStyle = bgGradient;
+        const bgApp = getComputedStyle(document.documentElement).getPropertyValue('--bg-app').trim() || '#121316';
+        canvasCtx.fillStyle = bgApp;
         canvasCtx.fillRect(0, 0, w, h);
         
         let dataArray = [];
@@ -246,25 +242,19 @@ window.MediaPlayer = (function() {
         let x = 0;
         
         canvasCtx.save();
-        canvasCtx.shadowBlur = 15;
-        canvasCtx.shadowColor = 'rgba(0, 240, 255, 0.4)';
+        canvasCtx.shadowBlur = 0; // Flat, professional look
         
         // We will draw it mirrored in the center
         const centerY = h / 2;
+        
+        const accentPrimary = getComputedStyle(document.documentElement).getPropertyValue('--accent-primary').trim() || '#d97706';
+        canvasCtx.fillStyle = accentPrimary;
         
         for (let i = 0; i < bufferLength; i++) {
             // scale down standard audio bytes (0-255)
             const value = analyser ? (dataArray[i] / 255) : (dataArray[i] / 200);
             barHeight = value * (h * 0.5); // max half screen height
             if (barHeight < 4) barHeight = 4;
-            
-            // Neon gradient style for the frequencies
-            const barGradient = canvasCtx.createLinearGradient(0, centerY - barHeight, 0, centerY + barHeight);
-            barGradient.addColorStop(0, '#00f0ff');
-            barGradient.addColorStop(0.5, '#a200ff');
-            barGradient.addColorStop(1, '#00f0ff');
-            
-            canvasCtx.fillStyle = barGradient;
             
             // Mirror left and right from center
             const halfW = w / 2;
