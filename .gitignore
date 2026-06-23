@@ -1,0 +1,18 @@
+# Python environment
+venv/
+__pycache__/
+*.pyc
+
+# Local model storage
+models/
+
+# Local binaries
+bin/
+
+# Generated subtitles
+*.srt
+test_write.txt
+
+# OS metadata
+.DS_Store
+Thumbs.db
