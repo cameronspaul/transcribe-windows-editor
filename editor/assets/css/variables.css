@@ -1,0 +1,34 @@
+/* Design System Variables */
+:root {
+    --bg-app: #0e0f12;
+    --bg-panel: #181a1f;
+    --bg-panel-header: #20222a;
+    --bg-input: #111317;
+    --border-color: #2a2d36;
+    --border-focus: #00d2ff;
+    
+    /* Neon Colors for High-End Aesthetic */
+    --accent-primary: #00f0ff;       /* CapCut-style Cyan */
+    --accent-secondary: #a200ff;     /* Neon Purple */
+    --accent-hover: #00c0cc;
+    --accent-success: #00ff88;
+    --accent-danger: #ff3860;
+    
+    /* Text colors */
+    --text-primary: #f5f6f8;
+    --text-secondary: #a0a5b5;
+    --text-muted: #626775;
+    --text-on-accent: #000000;
+    
+    /* Typography */
+    --font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+    
+    /* Layout Constants */
+    --header-height: 56px;
+    --timeline-height: 280px;
+    --sidebar-width: 420px;
+    
+    /* UI transitions */
+    --transition-fast: 0.15s ease;
+    --transition-normal: 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+}

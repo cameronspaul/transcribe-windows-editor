@@ -1,0 +1,262 @@
+/* Timeline Panel Styles */
+.timeline-panel {
+    height: var(--timeline-height);
+    background-color: var(--bg-panel);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    user-select: none;
+}
+
+.timeline-toolbar {
+    height: 40px;
+    background-color: var(--bg-panel-header);
+    border-bottom: 1px solid var(--border-color);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 15px;
+}
+
+.timeline-tools-left {
+    display: flex;
+    align-items: center;
+    gap: 15px;
+}
+
+.zoom-controls {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background-color: var(--bg-input);
+    padding: 2px;
+    border-radius: 6px;
+    border: 1px solid var(--border-color);
+}
+
+.zoom-btn {
+    background: none;
+    border: none;
+    color: var(--text-secondary);
+    width: 24px;
+    height: 24px;
+    border-radius: 4px;
+    font-size: 14px;
+    font-weight: bold;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all var(--transition-fast);
+}
+
+.zoom-btn:hover {
+    color: var(--accent-primary);
+    background-color: var(--border-color);
+}
+
+.zoom-value {
+    font-size: 11px;
+    color: var(--text-muted);
+    font-family: monospace;
+    width: 32px;
+    text-align: center;
+}
+
+.timeline-track-title {
+    font-size: 11px;
+    color: var(--text-secondary);
+    font-weight: 600;
+}
+
+/* Timeline Scrollable Track Area */
+.timeline-scroll-container {
+    flex: 1;
+    overflow-x: auto;
+    overflow-y: hidden;
+    position: relative;
+    background-color: var(--bg-app);
+    min-height: 120px;
+}
+
+/* Ruler / Time Tick Marks */
+.timeline-ruler {
+    height: 28px;
+    background-color: var(--bg-panel-header);
+    border-bottom: 1px solid var(--border-color);
+    position: relative;
+    width: 100%;
+}
+
+.ruler-tick {
+    position: absolute;
+    bottom: 0;
+    width: 1px;
+    background-color: var(--border-color);
+}
+
+.ruler-tick.major {
+    height: 12px;
+}
+
+.ruler-tick.minor {
+    height: 6px;
+}
+
+.ruler-time-label {
+    position: absolute;
+    bottom: 14px;
+    font-size: 9px;
+    font-family: monospace;
+    color: var(--text-muted);
+    transform: translateX(-50%);
+}
+
+/* Scrollable Tracks container */
+.timeline-tracks {
+    position: relative;
+    height: calc(100% - 28px);
+    width: 100%;
+}
+
+/* Waveform Track / Audio track */
+.audio-track-bg {
+    position: absolute;
+    top: 4px;
+    left: 0;
+    right: 0;
+    height: 48px;
+    background-color: rgba(255, 255, 255, 0.02);
+    border-bottom: 1px dashed var(--border-color);
+    pointer-events: none;
+}
+
+.audio-waveform-canvas {
+    width: 100%;
+    height: 100%;
+}
+
+/* Subtitle Track Container */
+.subtitle-track {
+    position: absolute;
+    top: 56px;
+    left: 0;
+    right: 0;
+    height: 80px;
+    padding-top: 10px;
+}
+
+/* Draggable Playhead Line */
+.timeline-playhead {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 2px;
+    background-color: var(--accent-danger);
+    z-index: 50;
+    pointer-events: none; /* Let clicks pass through to handles, playhead handle will catch clicks separately */
+}
+
+.playhead-handle {
+    position: absolute;
+    top: 0;
+    width: 13px;
+    height: 28px;
+    background-color: var(--accent-danger);
+    border-radius: 0 0 4px 4px;
+    transform: translateX(-50%);
+    cursor: ew-resize;
+    z-index: 60;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.5);
+}
+
+.playhead-handle::after {
+    content: '';
+    width: 1px;
+    height: 12px;
+    background-color: rgba(255,255,255,0.6);
+}
+
+/* Draggable Subtitle Block */
+.timeline-block {
+    position: absolute;
+    height: 42px;
+    background: linear-gradient(135deg, rgba(0, 240, 255, 0.25) 0%, rgba(162, 0, 255, 0.25) 100%);
+    border: 1px solid var(--accent-primary);
+    border-radius: 6px;
+    color: var(--text-primary);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    padding: 0 10px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    cursor: grab;
+    z-index: 10;
+    transition: box-shadow var(--transition-fast), border-color var(--transition-fast);
+}
+
+.timeline-block:active {
+    cursor: grabbing;
+}
+
+.timeline-block.active {
+    background: linear-gradient(135deg, rgba(0, 240, 255, 0.45) 0%, rgba(162, 0, 255, 0.45) 100%);
+    border-color: #ffffff;
+    box-shadow: 0 0 10px rgba(0, 240, 255, 0.3);
+    z-index: 20;
+}
+
+/* Resize Handles */
+.timeline-block .resize-handle {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 6px;
+    background-color: rgba(255, 255, 255, 0.3);
+    cursor: ew-resize;
+    opacity: 0;
+    transition: opacity var(--transition-fast);
+}
+
+.timeline-block:hover .resize-handle {
+    opacity: 1;
+}
+
+.timeline-block .resize-handle:hover {
+    background-color: #ffffff;
+}
+
+.timeline-block .resize-handle.left {
+    left: 0;
+    border-top-left-radius: 4px;
+    border-bottom-left-radius: 4px;
+}
+
+.timeline-block .resize-handle.right {
+    right: 0;
+    border-top-right-radius: 4px;
+    border-bottom-right-radius: 4px;
+}
+
+/* Hover time tooltip */
+.timeline-hover-time {
+    position: absolute;
+    top: 32px;
+    background-color: var(--bg-panel);
+    border: 1px solid var(--border-color);
+    color: var(--text-secondary);
+    font-size: 9px;
+    font-family: monospace;
+    padding: 2px 4px;
+    border-radius: 3px;
+    pointer-events: none;
+    transform: translateX(-50%);
+    z-index: 70;
+    display: none;
+}

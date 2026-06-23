@@ -20,3 +20,23 @@ test_write.txt
 # OS metadata
 .DS_Store
 Thumbs.db
+
+# Video formats
+*.mp4
+*.mkv
+*.avi
+*.mov
+*.wmv
+*.flv
+*.webm
+*.m4v
+
+# Audio formats
+*.mp3
+*.wav
+*.flac
+*.m4a
+*.aac
+*.ogg
+*.wma
+*.aiff

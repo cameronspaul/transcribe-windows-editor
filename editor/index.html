@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🎬 TikTok Subtitle Editor</title>
+    
+    <!-- Google Fonts for Sleek Typography -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- CSS Modules -->
+    <link rel="stylesheet" href="/assets/css/variables.css">
+    <link rel="stylesheet" href="/assets/css/main.css">
+    <link rel="stylesheet" href="/assets/css/player.css">
+    <link rel="stylesheet" href="/assets/css/sidebar.css">
+    <link rel="stylesheet" href="/assets/css/timeline.css">
+</head>
+<body>
+
+    <!-- Header Section -->
+    <header class="app-header">
+        <div class="logo-section">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="url(#logo-grad)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                <defs>
+                    <linearGradient id="logo-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" stop-color="#00f0ff" />
+                        <stop offset="100%" stop-color="#a200ff" />
+                    </linearGradient>
+                </defs>
+                <polygon points="23 7 16 12 23 17 23 7"></polygon>
+                <rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect>
+            </svg>
+            <h1>TikTok Transcriber</h1>
+            <span class="logo-badge">SUBTITLE EDITOR</span>
+        </div>
+        
+        <div class="controls-section">
+            <div class="file-select-container">
+                <span class="file-select-label">Output Files:</span>
+                <select id="file-selector" class="select-dropdown">
+                    <option value="">-- Choose a Transcribed File --</option>
+                </select>
+            </div>
+            
+            <div class="status-indicator">
+                <span id="status-dot" class="status-dot"></span>
+                <span id="status-text">Select a file to begin editing</span>
+            </div>
+            
+            <button id="save-btn" class="btn btn-primary" disabled>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg>
+                Save Changes
+            </button>
+        </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <main class="app-workspace">
+        
+        <!-- Left Panel: Media Player -->
+        <section class="player-panel">
+            <div class="player-header">
+                <span>PREVIEW SCREEN</span>
+            </div>
+            
+            <div class="player-container">
+                <!-- Video Element -->
+                <video id="video-player" playsinline>
+                    Your browser does not support HTML5 video.
+                </video>
+                
+                <!-- Audio Wave Visualizer Placeholder (Shown for Audio files) -->
+                <div id="audio-visualizer" class="audio-visualizer-container" style="display: none;">
+                    <div class="audio-visualizer-icon">
+                        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M17 5v14M22 9v6M7 8v8M2 10v4"></path></svg>
+                    </div>
+                    <canvas id="visualizer-canvas" class="audio-waveform-canvas"></canvas>
+                </div>
+                
+                <!-- Overlay Subtitles on Video -->
+                <div class="subtitle-overlay">
+                    <div id="subtitle-overlay-text" class="subtitle-text-preview" style="display: none;">
+                        Subtitles preview text overlay
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Media Controls Bar -->
+            <div class="player-controls">
+                <div class="time-display">
+                    <span id="time-display">00:00:00 / 00:00:00</span>
+                </div>
+                
+                <div class="control-buttons">
+                    <button id="step-back-btn" class="control-btn" title="Back 2s (Left Arrow)">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 19 2 12 11 5 11 19"></polygon><polygon points="22 19 13 12 22 5 22 19"></polygon></svg>
+                    </button>
+                    <button id="play-pause-btn" class="control-btn play-pause-btn" title="Play / Pause (Spacebar)">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+                    </button>
+                    <button id="step-forward-btn" class="control-btn" title="Forward 2s (Right Arrow)">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 19 22 12 13 5 13 19"></polygon><polygon points="2 19 11 12 2 5 2 19"></polygon></svg>
+                    </button>
+                </div>
+                
+                <div class="volume-container">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--text-secondary)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"></path></svg>
+                    <input type="range" class="volume-slider" min="0" max="1" step="0.05" value="0.8" oninput="MediaPlayer.setVolume(this.value)">
+                </div>
+            </div>
+        </section>
+        
+        <!-- Right Panel: Sidebar Subtitle Card Inspector -->
+        <section class="sidebar-panel">
+            <div class="sidebar-header">
+                <span>SUBTITLES LIST</span>
+                <div class="sidebar-actions">
+                    <button id="undo-btn" class="sidebar-action-btn" title="Undo (Ctrl+Z)" disabled>
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7v6h6M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"></path></svg>
+                        Undo
+                    </button>
+                    <button id="redo-btn" class="sidebar-action-btn" title="Redo (Ctrl+Y)" disabled>
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="21 8 21 14 15 14"></polyline><path d="M21 13a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 8"></path></svg>
+                        Redo
+                    </button>
+                </div>
+            </div>
+            
+            <div id="subtitle-list" class="subtitle-list">
+                <!-- Subtitle Cards populate dynamically here -->
+                <div class="no-subtitles-placeholder">
+                    <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><line x1="7" y1="8" x2="17" y2="8"></line><line x1="7" y1="12" x2="15" y2="12"></line><line x1="7" y1="16" x2="11" y2="16"></line></svg>
+                    <div>No subtitles loaded.<br><span style="font-size:11px;color:var(--text-muted)">Select a file or drag-and-drop one.</span></div>
+                </div>
+            </div>
+        </section>
+        
+    </main>
+
+    <!-- Bottom Panel: Timeline Editor Component -->
+    <section class="timeline-panel">
+        
+        <!-- Timeline Toolbar -->
+        <div class="timeline-toolbar">
+            <div class="timeline-tools-left">
+                <span class="timeline-track-title">TIMELINE VIEW</span>
+                <div class="zoom-controls">
+                    <button id="zoom-out-btn" class="zoom-btn" title="Zoom Out (Ctrl + Scroll Down)">−</button>
+                    <span id="zoom-val-display" class="zoom-value">60px</span>
+                    <button id="zoom-in-btn" class="zoom-btn" title="Zoom In (Ctrl + Scroll Up)">+</button>
+                </div>
+            </div>
+            
+            <div class="timeline-actions">
+                <button id="add-sub-btn" class="btn btn-icon" title="Add subtitle block at playhead">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
+                    Add Block
+                </button>
+                <button id="split-sub-btn" class="btn btn-icon" title="Split block at playhead">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 17.5L3 6M13 19l-9-9M16 16l4 4M19 13l2 2M21 8V3h-5M21 3l-7 7"></path></svg>
+                    Split Block
+                </button>
+                <button id="delete-sub-btn" class="btn btn-icon" title="Delete selected block (Backspace)">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path><line x1="10" y1="11" x2="10" y2="17"></line><line x1="14" y1="11" x2="14" y2="17"></line></svg>
+                    Delete Block
+                </button>
+            </div>
+        </div>
+        
+        <!-- Scrollable tracks representation -->
+        <div id="timeline-scroll" class="timeline-scroll-container">
+            <!-- Ruler ticking marks -->
+            <div id="timeline-ruler" class="timeline-ruler"></div>
+            
+            <!-- Timeline tracks content -->
+            <div id="timeline-tracks" class="timeline-tracks">
+                
+                <!-- Audio Waveform visual track -->
+                <div class="audio-track-bg"></div>
+                
+                <!-- Subtitle blocks track -->
+                <div id="subtitle-track" class="subtitle-track"></div>
+                
+                <!-- Playhead (Time Marker line) -->
+                <div id="timeline-playhead" class="timeline-playhead"></div>
+                <div id="playhead-handle" class="playhead-handle"></div>
+                
+            </div>
+        </div>
+    </section>
+
+    <!-- Fullscreen File Drop Overlay -->
+    <div id="drag-overlay" class="drag-overlay">
+        <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="var(--accent-primary)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"></path></svg>
+        <div class="drag-overlay-text">Drop video/audio or subtitle (.srt) file anywhere to load!</div>
+    </div>
+
+    <!-- Application Script Modules -->
+    <script src="/assets/js/srt.js"></script>
+    <script src="/assets/js/player.js"></script>
+    <script src="/assets/js/timeline.js"></script>
+    <script src="/assets/js/app.js"></script>
+</body>
+</html>
