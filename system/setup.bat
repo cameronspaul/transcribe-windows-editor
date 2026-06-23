@@ -28,7 +28,7 @@ if %errorlevel% neq 0 (
 
 :: Create virtual environment
 if not exist "venv" (
-    echo [1/4] Creating Python virtual environment (venv)...
+    echo [1/4] Creating Python virtual environment [venv]...
     call python -m venv venv
     if !errorlevel! neq 0 (
         echo Failed to create virtual environment.
@@ -36,7 +36,7 @@ if not exist "venv" (
         exit /b 1
     )
 ) else (
-    echo [1/4] Python virtual environment (venv) already exists.
+    echo [1/4] Python virtual environment [venv] already exists.
 )
 
 :: Upgrade pip

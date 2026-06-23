@@ -9,8 +9,8 @@ Everything installs locally into a single directory, meaning **zero global insta
 ## ✨ Features
 
 - **🚀 CUDA GPU Acceleration**: Automatically detects and loads pip-installed NVIDIA CUDA 12 runtime DLLs directly. Runs native GPU execution on Windows with **zero** global CUDA Toolkit installs.
-- **⚡ 1-Click Setup Wizard**: Double-click `setup.bat` to automatically build your virtual environment, install requirements, download transcription models, and configure portable binaries.
-- **📁 Portable & Self-Contained**: If FFmpeg is not found in your system `PATH`, the setup wizard automatically downloads a portable static `ffmpeg.exe` locally. The entire application runs from one folder!
+- **⚡ Auto Setup**: Running the main `transcribe.bat` tool automatically checks for dependencies and runs the setup script if they are missing.
+- **📁 Portable & Self-Contained**: All system files, virtual environments, models, and local FFmpeg binaries are kept inside the `system/` directory. If FFmpeg is not found in your system `PATH`, the setup downloads a portable static `ffmpeg.exe` locally.
 - **🎯 TikTok-Style Subtitles**: Captions are formatted to be short, snappy, and readable (defaults to max 5 words / 30 characters per line, splitting on 0.8s of silence).
 - **🖱️ Drag-and-Drop Support**: Simply drag any `.mp4`, `.mp3`, or `.m4a` file and drop it onto `transcribe.bat` to instantly generate subtitles.
 - **🧹 Git-Clean Design**: A pre-configured `.gitignore` prevents virtual environments, local binaries, models (~3 GB), and generated subtitles from cluttering your repository.
@@ -29,15 +29,15 @@ Everything installs locally into a single directory, meaning **zero global insta
 ## 📥 Quick Setup (1-Click)
 
 1. Clone or download this repository to a folder on your Windows PC.
-2. Double-click **`setup.bat`**.
+2. Run **`transcribe.bat`** (it will automatically prompt and set up dependencies for you on the first run, or you can double-click `system/setup.bat` to run it manually).
 
 **What the setup wizard does:**
 - Verifies Python is installed and in your environment PATH.
-- Creates a localized virtual environment (`venv/`).
+- Creates a localized virtual environment inside `system/venv/`.
 - Installs Python dependencies (`numpy`, `huggingface-hub`, `sherpa-onnx`).
 - Installs pip-packaged CUDA runtimes (`nvidia-cuda-runtime-cu12`, `nvidia-cublas-cu12`, `nvidia-cudnn-cu12`, `nvidia-cufft-cu12`).
-- Detects if FFmpeg is installed; if missing, automatically downloads a portable static build of `ffmpeg.exe` into a local `bin/` folder.
-- Pre-downloads the **Silero VAD** and **NVIDIA Parakeet-TDT 0.6B v3** ASR weights (approx. 2.9 GB total) into the local `models/` folder.
+- Detects if FFmpeg is installed; if missing, automatically downloads a portable static build of `ffmpeg.exe` into a local `system/bin/` folder.
+- Pre-downloads the **Silero VAD** and **NVIDIA Parakeet-TDT 0.6B v3** ASR weights (approx. 2.9 GB total) into the local `system/models/` folder.
 
 ---
 
@@ -48,7 +48,7 @@ Everything installs locally into a single directory, meaning **zero global insta
 2. Drag your video (`.mp4`, `.mov`) or audio (`.mp3`, `.m4a`, `.wav`) file.
 3. Drop it directly onto **`transcribe.bat`**.
 
-A command window will launch, run the transcription on your GPU, output statistics, write the `.srt` file next to your input file, and keep the console open for your review.
+A command window will launch, run the transcription on your GPU, output statistics, write the `.srt` file inside the `output/` folder, and keep the console open for your review.
 
 ### Method B: Command Line
 Open a terminal (Command Prompt or PowerShell) inside the directory and run:
@@ -60,10 +60,10 @@ transcribe.bat "C:\Path\To\your_video.mp4"
 
 ## ⚙️ Customizing & Tuning
 
-You can adjust subtitle timing, word wraps, and length limits directly by editing the default arguments at the bottom of **`transcribe.py`**, or by passing them as options via the virtual environment:
+You can adjust subtitle timing, word wraps, and length limits directly by editing the default arguments in **`system/transcribe.py`**, or by passing them as options via the virtual environment:
 
 ```cmd
-venv\Scripts\python.exe transcribe.py --max-words 6 --max-chars 35 "C:\Path\To\your_video.mp4"
+system\venv\Scripts\python.exe system\transcribe.py --max-words 6 --max-chars 35 "C:\Path\To\your_video.mp4"
 ```
 
 ### Supported Arguments:
@@ -77,18 +77,21 @@ venv\Scripts\python.exe transcribe.py --max-words 6 --max-chars 35 "C:\Path\To\y
 
 ```text
 tiktok-transcriber/
-├── .gitignore            # Keeps your Git repository clean (ignores models, venv, and bin)
+├── .gitignore            # Keeps your Git repository clean (ignores system/models, system/venv, etc.)
 ├── README.md             # Project documentation (this file)
-├── setup.bat             # 1-Click installer wizard
-├── transcribe.bat        # Drag-and-drop batch script
-├── transcribe.py         # Main script containing transcription and DLL runtime setup
-├── download_models.py    # Fetches VAD/ASR models and local FFmpeg binary
+├── transcribe.bat        # Drag-and-drop batch script (Main Tool)
+├── output/               # Default output directory for generated subtitles (.srt files)
 │
-├── bin/                  # Downloaded portable ffmpeg.exe (Git-ignored)
-├── models/               # Local model checkpoints (Git-ignored)
-│   ├── silero_vad.onnx   # Voice Activity Detector model (Silero VAD)
-│   └── parakeet-tdt-0.6b-v3/ # NVIDIA Parakeet ASR models
-└── venv/                 # Local python virtual environment (Git-ignored)
+└── system/               # System dependencies and setup scripts
+    ├── setup.bat         # Setup/installer script (run automatically by transcribe.bat if needed)
+    ├── transcribe.py     # Main transcription script
+    ├── download_models.py # Downloads model files and local FFmpeg binary
+    │
+    ├── bin/              # Downloaded portable ffmpeg.exe (Git-ignored)
+    ├── models/           # Local model checkpoints (Git-ignored)
+    │   ├── silero_vad.onnx
+    │   └── parakeet-tdt-0.6b-v3/
+    └── venv/             # Local Python virtual environment (Git-ignored)
 ```
 
 ---
@@ -107,7 +110,7 @@ git branch -M main
 git remote add origin https://github.com/your-username/your-repo-name.git
 git push -u origin main
 ```
-*Note: Due to the `.gitignore` configuration, the virtual environment (`venv/`), downloaded model binaries (`models/`), portable FFmpeg (`bin/`), and generated subtitle files (`*.srt`) will **not** be uploaded. This keeps the repository extremely lightweight (~30 KB) and ready for anyone to clone and build in 1-click using `setup.bat`!*
+*Note: Due to the `.gitignore` configuration, the virtual environment (`system/venv/`), downloaded model binaries (`system/models/`), portable FFmpeg (`system/bin/`), and generated subtitle files inside `output/` will **not** be uploaded. This keeps the repository extremely lightweight (~30 KB) and ready for anyone to clone and run in 1-click!*
 
 ---
 

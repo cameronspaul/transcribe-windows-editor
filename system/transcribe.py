@@ -271,6 +271,7 @@ def main():
     parser.add_argument("--max-words", type=int, default=5, help="Max words per subtitle line (TikTok default: 5)")
     parser.add_argument("--max-chars", type=int, default=30, help="Max characters per subtitle line (TikTok default: 30)")
     parser.add_argument("--force-cpu", action="store_true", help="Force running on CPU instead of GPU/CUDA")
+    parser.add_argument("--output-dir", help="Directory to save the SRT file. Defaults to 'output' in the project root.")
     args = parser.parse_args()
     
     check_dependencies()
@@ -428,9 +429,15 @@ def main():
     )
     
     # 7. Write to SRT
-    dir_name = os.path.dirname(os.path.abspath(args.input_file))
+    if args.output_dir:
+        output_dir = os.path.abspath(args.output_dir)
+    else:
+        # Default to output/ in the project root (one level up from system/ where transcribe.py runs)
+        output_dir = os.path.normpath(os.path.join(os.path.dirname(SCRIPT_DIR), "output"))
+    
+    os.makedirs(output_dir, exist_ok=True)
     base_name = os.path.splitext(os.path.basename(args.input_file))[0]
-    output_file = os.path.normpath(os.path.join(dir_name, f"{base_name}.srt"))
+    output_file = os.path.normpath(os.path.join(output_dir, f"{base_name}.srt"))
     
     write_srt(srt_segments, output_file)
     

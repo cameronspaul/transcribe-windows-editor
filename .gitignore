@@ -1,15 +1,19 @@
 # Python environment
+system/venv/
 venv/
 __pycache__/
 *.pyc
 
 # Local model storage
+system/models/
 models/
 
 # Local binaries
+system/bin/
 bin/
 
 # Generated subtitles
+output/
 *.srt
 test_write.txt
 
