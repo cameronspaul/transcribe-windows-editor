@@ -171,11 +171,14 @@
             <!-- Timeline tracks content -->
             <div id="timeline-tracks" class="timeline-tracks">
                 
-                <!-- Audio Waveform visual track -->
-                <div class="audio-track-bg"></div>
-                
                 <!-- Subtitle blocks track -->
                 <div id="subtitle-track" class="subtitle-track"></div>
+                
+                <!-- Audio Waveform visual track -->
+                <div class="audio-track-bg">
+                    <canvas id="timeline-waveform" class="timeline-waveform-canvas"></canvas>
+                    <div id="waveform-status" class="waveform-status-message"></div>
+                </div>
                 
                 <!-- Playhead (Time Marker line) -->
                 <div id="timeline-playhead" class="timeline-playhead"></div>

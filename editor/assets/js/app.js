@@ -119,9 +119,11 @@ document.addEventListener('DOMContentLoaded', () => {
             // Load media
             if (fileData.mediaPath) {
                 MediaPlayer.loadMedia(fileData.mediaPath, fileData.mediaName);
+                Timeline.loadAudioWaveform(fileData.mediaPath, fileData.mediaName);
             } else {
                 // Orphan SRT with no media - use mock silence or prompt for video upload
                 MediaPlayer.loadMedia('', '');
+                Timeline.loadAudioWaveform('', '');
                 statusText.textContent = `Subtitles loaded. Drag video here to play along.`;
             }
             
@@ -801,6 +803,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (mediaFile) {
             const mediaUrl = URL.createObjectURL(mediaFile);
             MediaPlayer.loadMedia(mediaUrl, mediaFile.name);
+            Timeline.loadAudioWaveform(mediaUrl, mediaFile.name);
             
             // Set timeline length to media duration when loaded
             const checkDuration = setInterval(() => {

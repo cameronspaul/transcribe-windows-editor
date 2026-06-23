@@ -9,6 +9,13 @@ window.Timeline = (function() {
     let playheadHandle = null;
     let subtitleTrack = null;
     
+    // Waveform rendering variables
+    let waveformCanvas = null;
+    let waveformStatus = null;
+    let audioPeaks = null;
+    const samplesPerSec = 300;
+    let currentWaveformUrl = null;
+    
     let pxPerSec = 60; // Zoom level: pixels per second
     const minPxPerSec = 10;
     const maxPxPerSec = 300;
@@ -37,6 +44,9 @@ window.Timeline = (function() {
         playheadElement = document.getElementById(playheadId);
         playheadHandle = document.getElementById(playheadHandleId);
         subtitleTrack = document.getElementById(subtitleTrackId);
+        
+        waveformCanvas = document.getElementById('timeline-waveform');
+        waveformStatus = document.getElementById('waveform-status');
         
         setupEventListeners();
     }
@@ -363,6 +373,7 @@ window.Timeline = (function() {
         
         renderRuler();
         renderBlocks();
+        renderWaveform();
         updatePlayhead(window.MediaPlayer ? window.MediaPlayer.getCurrentTime() : 0);
     }
     
@@ -370,6 +381,7 @@ window.Timeline = (function() {
         duration = dur;
         renderRuler();
         renderBlocks();
+        renderWaveform();
     }
     
     function setSubtitles(subs) {
@@ -522,6 +534,161 @@ window.Timeline = (function() {
         return isDragging && dragType === 'playhead';
     }
     
+    async function loadAudioWaveform(url, filename) {
+        console.log("loadAudioWaveform triggered for:", url);
+        if (!url) {
+            audioPeaks = null;
+            currentWaveformUrl = null;
+            clearWaveformCanvas();
+            setWaveformStatus("");
+            return;
+        }
+        
+        currentWaveformUrl = url;
+        setWaveformStatus("Loading audio track...");
+        clearWaveformCanvas();
+        
+        try {
+            console.log("Fetching media data for timeline waveform...");
+            const response = await fetch(url);
+            if (!response.ok) throw new Error("Failed to load file: " + response.statusText);
+            const arrayBuffer = await response.arrayBuffer();
+            console.log("Media data fetched. Size:", arrayBuffer.byteLength, "bytes");
+            
+            // Abort if another file was loaded in the meantime
+            if (currentWaveformUrl !== url) {
+                console.log("Abort: Loaded URL changed during download.");
+                return;
+            }
+            
+            const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+            const audioCtx = new AudioContextClass();
+            
+            setWaveformStatus("Decoding waveform...");
+            console.log("Decoding audio data buffer...");
+            
+            let audioBuffer;
+            try {
+                audioBuffer = await audioCtx.decodeAudioData(arrayBuffer);
+                console.log("Audio decoded successfully. Channels:", audioBuffer.numberOfChannels, "Duration:", audioBuffer.duration, "s");
+            } catch (decodeErr) {
+                console.error("Browser native audio decoding failed:", decodeErr);
+                throw decodeErr;
+            }
+            
+            audioCtx.close();
+            
+            if (currentWaveformUrl !== url) {
+                console.log("Abort: Loaded URL changed during decode.");
+                return;
+            }
+            
+            setWaveformStatus("Generating peaks...");
+            audioPeaks = downsampleAudio(audioBuffer, samplesPerSec);
+            console.log("Downsampled audio peaks. Count:", audioPeaks.length);
+            
+            setWaveformStatus(""); // Ready
+            renderWaveform();
+        } catch (err) {
+            console.error("Waveform rendering failed:", err);
+            if (currentWaveformUrl === url) {
+                setWaveformStatus("Waveform unavailable");
+                audioPeaks = null;
+                clearWaveformCanvas();
+            }
+        }
+    }
+    
+    function downsampleAudio(audioBuffer, samplesPerSec) {
+        const channelData = audioBuffer.getChannelData(0);
+        const sampleRate = audioBuffer.sampleRate;
+        const duration = audioBuffer.duration;
+        
+        const totalOutputSamples = Math.ceil(duration * samplesPerSec);
+        const samplesPerBucket = Math.max(1, Math.floor(channelData.length / totalOutputSamples));
+        const peaks = new Float32Array(totalOutputSamples);
+        
+        for (let i = 0; i < totalOutputSamples; i++) {
+            const startIdx = Math.floor(i * samplesPerBucket);
+            const endIdx = Math.min(channelData.length, startIdx + samplesPerBucket);
+            
+            let maxVal = 0;
+            for (let j = startIdx; j < endIdx; j++) {
+                const val = Math.abs(channelData[j]);
+                if (val > maxVal) {
+                    maxVal = val;
+                }
+            }
+            peaks[i] = maxVal;
+        }
+        
+        return peaks;
+    }
+    
+    function renderWaveform() {
+        if (!waveformCanvas || !audioPeaks) return;
+        
+        const ctx = waveformCanvas.getContext('2d');
+        const width = duration * pxPerSec;
+        const height = waveformCanvas.clientHeight || 72;
+        
+        waveformCanvas.width = width;
+        waveformCanvas.height = height;
+        
+        ctx.clearRect(0, 0, width, height);
+        
+        const centerY = height / 2;
+        
+        // 1. Draw Zero-Level Baseline (through the center)
+        ctx.beginPath();
+        ctx.moveTo(0, centerY);
+        ctx.lineTo(width, centerY);
+        ctx.strokeStyle = '#0059b3'; // Darker blue baseline
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        
+        // 2. Draw Digital Waveform Columns (Crisp, spikier texture)
+        ctx.fillStyle = '#0084ff'; // Bright audio blue
+        
+        const barWidth = 1; // High detail: 1px thin lines
+        const gap = 1;      // 1px gap
+        const stride = barWidth + gap; // 2px stride (double density)
+        
+        for (let x = 0; x < width; x += stride) {
+            const time = x / pxPerSec;
+            const peakIdx = Math.floor(time * samplesPerSec);
+            
+            let peak = 0;
+            if (peakIdx >= 0 && peakIdx < audioPeaks.length) {
+                peak = audioPeaks[peakIdx];
+            }
+            
+            const amplitude = Math.max(0.015, peak);
+            // Math.round ensures crisp drawing on integer pixel boundaries (no subpixel blur)
+            const peakHeight = Math.round(Math.min(height * 0.43, amplitude * height * 0.78));
+            
+            const y = centerY - peakHeight;
+            const barHeight = peakHeight * 2;
+            
+            ctx.fillRect(x, y, barWidth, barHeight);
+        }
+    }
+    
+    function clearWaveformCanvas() {
+        if (!waveformCanvas) return;
+        waveformCanvas.width = 0;
+    }
+    
+    function setWaveformStatus(msg) {
+        if (!waveformStatus) return;
+        waveformStatus.textContent = msg;
+        if (msg) {
+            waveformStatus.style.display = 'block';
+        } else {
+            waveformStatus.style.display = 'none';
+        }
+    }
+    
     return {
         init: init,
         on: on,
@@ -532,6 +699,7 @@ window.Timeline = (function() {
         setActiveSubtitle: setActiveSubtitle,
         updatePlayhead: updatePlayhead,
         isPlayheadDragging: isPlayheadDragging,
-        getPxPerSec: function() { return pxPerSec; }
+        getPxPerSec: function() { return pxPerSec; },
+        loadAudioWaveform: loadAudioWaveform
     };
 })();
