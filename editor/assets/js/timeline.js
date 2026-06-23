@@ -35,6 +35,20 @@ window.Timeline = (function() {
     let dragMaxLeftEnd = 0;
     let dragMinRightStart = 0;
     
+    let dragSelectedBlocks = [];
+    let dragHasMoved = false;
+    let dragModifierPressed = false;
+    let selectedSubIds = [];
+    
+    // Rubber-band selection state
+    let isRubberBanding = false;
+    let rubberBandPending = false;
+    let rubberBandStartAbsX = 0;
+    let rubberBandStartRelY = 0;
+    let rubberBandStartClientX = 0;
+    let rubberBandStartClientY = 0;
+    let rubberBandEl = null;
+    
     let callbacks = {};
     
     function init(containerId, rulerId, tracksId, playheadId, playheadHandleId, subtitleTrackId) {
@@ -105,7 +119,7 @@ window.Timeline = (function() {
                 const width = parseFloat(block.style.width);
                 
                 startDrag(type, subId, clientX, left, width);
-                emit('select', subId);
+                emit('select', { id: subId, ctrlKey: false, shiftKey: false });
                 return;
             }
             
@@ -117,40 +131,156 @@ window.Timeline = (function() {
                 const left = parseFloat(block.style.left);
                 const width = parseFloat(block.style.width);
                 
-                startDrag('block-move', subId, clientX, left, width);
-                emit('select', subId);
+                const isModifierPressed = e.ctrlKey || e.metaKey || e.shiftKey;
+                const isAlreadySelected = selectedSubIds.includes(subId);
+                
+                if (isModifierPressed) {
+                    // Toggle selection immediately so the drag list matches the new selection
+                    emit('select', { id: subId, ctrlKey: e.ctrlKey || e.metaKey, shiftKey: e.shiftKey });
+                } else if (!isAlreadySelected) {
+                    // Select immediately (clear others) and drag
+                    emit('select', { id: subId, ctrlKey: false, shiftKey: false });
+                }
+                
+                // Start dragging (this will capture the selection group coordinates)
+                startDrag('block-move', subId, clientX, left, width, isModifierPressed);
                 return;
             }
             
-            // Clicked empty tracks area -> Seek playhead
+            // Clicked empty tracks area -> start rubber-band selection
             if (tracksElement.contains(e.target)) {
+                // Record rubber-band start position
+                rubberBandPending = true;
+                rubberBandStartAbsX = clickX;
+                rubberBandStartClientX = e.clientX;
+                rubberBandStartClientY = e.clientY;
+                const tracksRect = tracksElement.getBoundingClientRect();
+                rubberBandStartRelY = e.clientY - tracksRect.top;
+                
+                // Seek playhead on click (will be cancelled if drag-select activates)
                 const targetTime = clickX / pxPerSec;
                 updatePlayhead(targetTime);
                 emit('seek-throttled', targetTime);
-                // Also trigger drag for playhead to make it scrubbable
                 startDrag('playhead', null, clientX);
             }
         });
         
         // Global Mouse Move and Mouse Up (attached to window for out-of-bounds drag reliability)
         window.addEventListener('mousemove', (e) => {
+            // Check if we should switch from pending state to rubber-band mode
+            if (rubberBandPending) {
+                const dx = Math.abs(e.clientX - rubberBandStartClientX);
+                const dy = Math.abs(e.clientY - rubberBandStartClientY);
+                if (dx > 5 || dy > 5) {
+                    // Activate rubber-band: cancel the playhead drag that was started
+                    rubberBandPending = false;
+                    isRubberBanding = true;
+                    isDragging = false;
+                    dragType = null;
+                    document.body.style.cursor = 'crosshair';
+                    
+                    // Clear current selection when starting a fresh drag-select
+                    emit('select', { id: null, ctrlKey: false, shiftKey: false });
+                    
+                    // Create rubber-band DOM element
+                    createRubberBandEl();
+                }
+            }
+            
+            if (isRubberBanding) {
+                updateRubberBand(e.clientX, e.clientY);
+                return;
+            }
+            
             if (!isDragging) return;
             handleDrag(e);
         });
         
-        window.addEventListener('mouseup', () => {
+        window.addEventListener('mouseup', (e) => {
+            // Always cancel rubber-band pending on mouse-up
+            rubberBandPending = false;
+            
+            if (isRubberBanding) {
+                endRubberBand();
+                return;
+            }
+            
             if (!isDragging) return;
             endDrag();
         });
     }
     
-    function startDrag(type, subId, mouseX, currentLeftVal = 0, currentWidthVal = 0) {
+    function createRubberBandEl() {
+        if (rubberBandEl) rubberBandEl.remove();
+        rubberBandEl = document.createElement('div');
+        rubberBandEl.className = 'rubber-band-rect';
+        // Initial zero size
+        rubberBandEl.style.left = `${rubberBandStartAbsX}px`;
+        rubberBandEl.style.top = `${rubberBandStartRelY}px`;
+        rubberBandEl.style.width = '0px';
+        rubberBandEl.style.height = '0px';
+        tracksElement.appendChild(rubberBandEl);
+    }
+    
+    function updateRubberBand(clientX, clientY) {
+        if (!rubberBandEl) return;
+        
+        const containerRect = scrollContainer.getBoundingClientRect();
+        const tracksRect = tracksElement.getBoundingClientRect();
+        
+        // Current position in absolute timeline coords (accounting for horizontal scroll)
+        const curAbsX = clientX - containerRect.left + scrollContainer.scrollLeft;
+        const curRelY = clientY - tracksRect.top;
+        
+        const minAbsX = Math.min(rubberBandStartAbsX, curAbsX);
+        const maxAbsX = Math.max(rubberBandStartAbsX, curAbsX);
+        const minRelY = Math.min(rubberBandStartRelY, curRelY);
+        const maxRelY = Math.max(rubberBandStartRelY, curRelY);
+        
+        rubberBandEl.style.left   = `${minAbsX}px`;
+        rubberBandEl.style.top    = `${minRelY}px`;
+        rubberBandEl.style.width  = `${maxAbsX - minAbsX}px`;
+        rubberBandEl.style.height = `${maxRelY - minRelY}px`;
+        
+        // Live-preview: highlight intersecting blocks
+        document.querySelectorAll('.timeline-block').forEach(block => {
+            const blockLeft  = parseFloat(block.style.left);
+            const blockRight = blockLeft + parseFloat(block.style.width);
+            // X-overlap check (all blocks live on the same subtitle track so Y always overlaps)
+            const intersects = blockLeft < maxAbsX && blockRight > minAbsX;
+            block.classList.toggle('selected', intersects);
+        });
+    }
+    
+    function endRubberBand() {
+        isRubberBanding = false;
+        document.body.style.cursor = 'default';
+        
+        if (rubberBandEl) {
+            rubberBandEl.remove();
+            rubberBandEl = null;
+        }
+        
+        // Collect IDs of all currently-highlighted blocks
+        const selectedIds = [];
+        document.querySelectorAll('.timeline-block.selected').forEach(block => {
+            selectedIds.push(block.dataset.id);
+        });
+        
+        // Update internal tracking and notify app
+        selectedSubIds = selectedIds;
+        emit('select-group', selectedIds);
+    }
+    
+    function startDrag(type, subId, mouseX, currentLeftVal = 0, currentWidthVal = 0, isModifierPressed = false) {
         isDragging = true;
         dragType = type;
         dragSubId = subId;
         dragStartMouseX = mouseX;
         dragStartLeft = currentLeftVal;
         dragStartWidth = currentWidthVal;
+        dragHasMoved = false;
+        dragModifierPressed = isModifierPressed;
         
         // Calculate neighboring block boundaries to prevent overlap and enable snapping
         if (subId) {
@@ -179,6 +309,41 @@ window.Timeline = (function() {
             document.body.style.cursor = 'grabbing';
             const block = document.querySelector(`.timeline-block[data-id="${subId}"]`);
             if (block) block.classList.add('grabbing');
+            
+            // Build the list of selected blocks we are moving
+            const idsToMove = selectedSubIds.includes(subId) ? selectedSubIds : [subId];
+            
+            dragSelectedBlocks = idsToMove.map(id => {
+                const sub = subtitles.find(s => s.id === id);
+                return {
+                    id: id,
+                    start: sub.start,
+                    end: sub.end,
+                    originalLeft: sub.start * pxPerSec,
+                    originalWidth: (sub.end - sub.start) * pxPerSec
+                };
+            });
+            
+            const nonSelectedSubs = subtitles.filter(s => !idsToMove.includes(s.id));
+            
+            dragSelectedBlocks.forEach(item => {
+                let L = 0;
+                nonSelectedSubs.forEach(ns => {
+                    if (ns.end <= item.start && ns.end > L) {
+                        L = ns.end;
+                    }
+                });
+                
+                let R = duration;
+                nonSelectedSubs.forEach(ns => {
+                    if (ns.start >= item.end && ns.start < R) {
+                        R = ns.start;
+                    }
+                });
+                
+                item.limitLeft = L;
+                item.limitRight = R;
+            });
         }
     }
     
@@ -202,56 +367,97 @@ window.Timeline = (function() {
             emit('seek-throttled', targetTime);
             
         } else if (dragType === 'block-move') {
+            if (Math.abs(dx) > 3) {
+                dragHasMoved = true;
+            }
+            
             const sub = subtitles.find(s => s.id === dragSubId);
             if (!sub) return;
             
-            const subDuration = sub.end - sub.start;
-            const newLeftPx = Math.max(0, dragStartLeft + dx);
-            let newStart = newLeftPx / pxPerSec;
-            let newEnd = newStart + subDuration;
+            let dt = dx / pxPerSec;
             
-            // Snapping to neighboring parts or playhead
+            // Calculate constraints for the entire group based on individual limits:
+            let allowedMinDelta = -Infinity;
+            let allowedMaxDelta = Infinity;
+            
+            dragSelectedBlocks.forEach(item => {
+                const minD = item.limitLeft - item.start;
+                const maxD = item.limitRight - item.end;
+                if (minD > allowedMinDelta) allowedMinDelta = minD;
+                if (maxD < allowedMaxDelta) allowedMaxDelta = maxD;
+            });
+            
+            // Apply snapping to the primary dragged block, if snapping threshold is active
             const snapThresholdPx = 8;
             const snapThresholdSecs = isShift ? 0 : (snapThresholdPx / pxPerSec);
             const playheadTime = window.MediaPlayer ? window.MediaPlayer.getCurrentTime() : null;
             
-            if (snapThresholdSecs > 0) {
-                if (Math.abs(newStart - dragMaxLeftEnd) < snapThresholdSecs) {
-                    newStart = dragMaxLeftEnd;
-                    newEnd = newStart + subDuration;
-                } else if (playheadTime !== null && Math.abs(newStart - playheadTime) < snapThresholdSecs && playheadTime >= dragMaxLeftEnd && playheadTime + subDuration <= dragMinRightStart) {
-                    newStart = playheadTime;
-                    newEnd = newStart + subDuration;
-                } else if (Math.abs(newEnd - dragMinRightStart) < snapThresholdSecs) {
-                    newEnd = dragMinRightStart;
-                    newStart = newEnd - subDuration;
-                } else if (playheadTime !== null && Math.abs(newEnd - playheadTime) < snapThresholdSecs && playheadTime - subDuration >= dragMaxLeftEnd && playheadTime <= dragMinRightStart) {
-                    newEnd = playheadTime;
-                    newStart = newEnd - subDuration;
+            const draggedItem = dragSelectedBlocks.find(item => item.id === dragSubId);
+            if (draggedItem && snapThresholdSecs > 0) {
+                let targetStart = draggedItem.start + dt;
+                let targetEnd = draggedItem.end + dt;
+                let snapped = false;
+                
+                // Snap dragged block's start to its limitLeft or the playhead
+                if (Math.abs(targetStart - draggedItem.limitLeft) < snapThresholdSecs) {
+                    targetStart = draggedItem.limitLeft;
+                    snapped = true;
+                } else if (playheadTime !== null && Math.abs(targetStart - playheadTime) < snapThresholdSecs) {
+                    const testDt = playheadTime - draggedItem.start;
+                    if (testDt >= allowedMinDelta && testDt <= allowedMaxDelta) {
+                        targetStart = playheadTime;
+                        snapped = true;
+                    }
+                }
+                
+                // Snap dragged block's end to its limitRight or the playhead
+                if (!snapped) {
+                    if (Math.abs(targetEnd - draggedItem.limitRight) < snapThresholdSecs) {
+                        targetEnd = draggedItem.limitRight;
+                        targetStart = targetEnd - (draggedItem.end - draggedItem.start);
+                        snapped = true;
+                    } else if (playheadTime !== null && Math.abs(targetEnd - playheadTime) < snapThresholdSecs) {
+                        const testDt = (playheadTime - (draggedItem.end - draggedItem.start)) - draggedItem.start;
+                        if (testDt >= allowedMinDelta && testDt <= allowedMaxDelta) {
+                            targetEnd = playheadTime;
+                            targetStart = targetEnd - (draggedItem.end - draggedItem.start);
+                            snapped = true;
+                        }
+                    }
+                }
+                
+                if (snapped) {
+                    dt = targetStart - draggedItem.start;
                 }
             }
             
-            // Enforce constraints to strictly prevent overlapping
-            if (newStart < dragMaxLeftEnd) {
-                newStart = dragMaxLeftEnd;
-                newEnd = newStart + subDuration;
-            }
-            if (newEnd > dragMinRightStart) {
-                newEnd = dragMinRightStart;
-                newStart = newEnd - subDuration;
-            }
+            // Clamp dt to group limits
+            dt = Math.max(allowedMinDelta, Math.min(allowedMaxDelta, dt));
             
-            // Visually update block in DOM instantly
-            const block = document.querySelector(`.timeline-block[data-id="${dragSubId}"]`);
-            if (block) {
-                block.style.left = `${newStart * pxPerSec}px`;
-            }
+            // Move all blocks visually in DOM and update local subtitles memory
+            dragSelectedBlocks.forEach(item => {
+                const itemSub = subtitles.find(s => s.id === item.id);
+                if (itemSub) {
+                    const newStart = item.start + dt;
+                    const newEnd = item.end + dt;
+                    
+                    const block = document.querySelector(`.timeline-block[data-id="${item.id}"]`);
+                    if (block) {
+                        block.style.left = `${newStart * pxPerSec}px`;
+                    }
+                    
+                    itemSub.start = newStart;
+                    itemSub.end = newEnd;
+                }
+            });
             
-            // Temporarily update timestamps in local memory
-            sub.start = newStart;
-            sub.end = newEnd;
-            
-            emit('update-sub-times', { id: dragSubId, start: newStart, end: newEnd, dragging: true });
+            emit('update-sub-times-group', {
+                blocks: dragSelectedBlocks.map(item => {
+                    const itemSub = subtitles.find(s => s.id === item.id);
+                    return { id: item.id, start: itemSub.start, end: itemSub.end };
+                }),
+                dragging: true
+            });
             
         } else if (dragType === 'block-resize-left') {
             const sub = subtitles.find(s => s.id === dragSubId);
@@ -339,14 +545,34 @@ window.Timeline = (function() {
             const playheadLeft = parseFloat(playheadElement.style.left) || 0;
             const finalTime = playheadLeft / pxPerSec;
             emit('seek-final', finalTime);
-        } else if (dragType === 'block-move' || dragType.startsWith('block-resize')) {
+        } else if (dragType === 'block-move') {
+            dragSelectedBlocks.forEach(item => {
+                const block = document.querySelector(`.timeline-block[data-id="${item.id}"]`);
+                if (block) {
+                    block.classList.remove('grabbing');
+                }
+            });
+            
+            // Save final changes and refresh sidebar
+            emit('update-sub-times-group', {
+                blocks: dragSelectedBlocks.map(item => {
+                    const itemSub = subtitles.find(s => s.id === item.id);
+                    return { id: item.id, start: itemSub.start, end: itemSub.end };
+                }),
+                dragging: false
+            });
+            
+            // If modifier keys weren't used and we didn't drag, clear others and keep only the clicked one selected
+            if (!dragHasMoved && !dragModifierPressed) {
+                emit('select', { id: dragSubId, ctrlKey: false, shiftKey: false });
+            }
+        } else if (dragType.startsWith('block-resize')) {
             const sub = subtitles.find(s => s.id === dragSubId);
             if (sub) {
                 const block = document.querySelector(`.timeline-block[data-id="${dragSubId}"]`);
                 if (block) {
                     block.classList.remove('grabbing');
                 }
-                // Save final changes and refresh sidebar
                 emit('update-sub-times', { id: dragSubId, start: sub.start, end: sub.end, dragging: false });
             }
         }
@@ -356,6 +582,7 @@ window.Timeline = (function() {
         dragSubId = null;
         dragMaxLeftEnd = 0;
         dragMinRightStart = 0;
+        dragSelectedBlocks = [];
     }
     
     function setZoom(val, focusOffsetX = null) {
@@ -396,6 +623,26 @@ window.Timeline = (function() {
                 b.classList.add('active');
             } else {
                 b.classList.remove('active');
+            }
+        });
+    }
+    
+    function setSelectedSubtitles(ids, activeId) {
+        selectedSubIds = ids;
+        activeSubId = activeId;
+        
+        document.querySelectorAll('.timeline-block').forEach(b => {
+            const id = b.dataset.id;
+            if (id === activeSubId) {
+                b.classList.add('active');
+            } else {
+                b.classList.remove('active');
+            }
+            
+            if (selectedSubIds.includes(id)) {
+                b.classList.add('selected');
+            } else {
+                b.classList.remove('selected');
             }
         });
     }
@@ -484,6 +731,9 @@ window.Timeline = (function() {
             block.className = 'timeline-block';
             if (sub.id === activeSubId) {
                 block.classList.add('active');
+            }
+            if (selectedSubIds.includes(sub.id)) {
+                block.classList.add('selected');
             }
             block.dataset.id = sub.id;
             block.style.left = `${startX}px`;
@@ -697,6 +947,7 @@ window.Timeline = (function() {
         setDuration: setDuration,
         setSubtitles: setSubtitles,
         setActiveSubtitle: setActiveSubtitle,
+        setSelectedSubtitles: setSelectedSubtitles,
         updatePlayhead: updatePlayhead,
         isPlayheadDragging: isPlayheadDragging,
         getPxPerSec: function() { return pxPerSec; },

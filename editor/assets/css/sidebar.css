@@ -69,9 +69,15 @@
     border-color: #3f4454;
 }
 
+.subtitle-card.selected {
+    border-color: rgba(217, 119, 6, 0.5);
+    background-color: rgba(217, 119, 6, 0.02);
+}
+
 .subtitle-card.active {
     border-color: var(--accent-primary);
-    background-color: rgba(217, 119, 6, 0.04);
+    background-color: rgba(217, 119, 6, 0.08);
+    box-shadow: 0 0 4px rgba(217, 119, 6, 0.2);
 }
 
 .subtitle-card-header {

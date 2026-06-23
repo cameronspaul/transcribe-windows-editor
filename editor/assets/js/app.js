@@ -5,6 +5,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // Application State
     let subtitles = [];
     let activeSubId = null;
+    let selectedSubIds = new Set();
     let loadedFilename = null;
     let isDirty = false;
     
@@ -290,6 +291,7 @@ document.addEventListener('DOMContentLoaded', () => {
             card.className = 'subtitle-card';
             card.dataset.id = sub.id;
             if (sub.id === activeSubId) card.classList.add('active');
+            if (selectedSubIds.has(sub.id)) card.classList.add('selected');
             
             // Header row with index, timestamps, and delete btn
             const header = document.createElement('div');
@@ -332,7 +334,14 @@ document.addEventListener('DOMContentLoaded', () => {
             delBtn.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>';
             delBtn.addEventListener('click', (e) => {
                 e.stopPropagation();
-                deleteSubtitle(sub.id);
+                // If this card is part of selection, delete all selected; otherwise delete just this one
+                if (selectedSubIds.has(sub.id) && selectedSubIds.size > 1) {
+                    deleteSelectedSubtitles();
+                } else {
+                    // Single delete: select just this one, then delete
+                    applySelection({ id: sub.id, ctrlKey: false, shiftKey: false });
+                    deleteSelectedSubtitles();
+                }
             });
             header.appendChild(delBtn);
             
@@ -433,24 +442,61 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
     
-    function selectSubtitle(id, jumpToStart = false) {
-        activeSubId = id;
-        Timeline.setActiveSubtitle(id);
+    /**
+     * Core selection handler. Handles multi-select (Ctrl/Cmd) and
+     * single-select (no modifier, or explicit id=null to clear all).
+     */
+    function applySelection({ id, ctrlKey, shiftKey }) {
+        if (id === null) {
+            // Clear all selection
+            selectedSubIds.clear();
+            activeSubId = null;
+        } else if (ctrlKey || shiftKey) {
+            // Toggle the clicked subtitle in the selection
+            if (selectedSubIds.has(id)) {
+                selectedSubIds.delete(id);
+                // If we deselected the active one, move active to another selected, or null
+                if (activeSubId === id) {
+                    activeSubId = selectedSubIds.size > 0 ? [...selectedSubIds][selectedSubIds.size - 1] : null;
+                }
+            } else {
+                selectedSubIds.add(id);
+                activeSubId = id;
+            }
+        } else {
+            // Regular single-click: clear others and select only this one
+            selectedSubIds.clear();
+            selectedSubIds.add(id);
+            activeSubId = id;
+        }
+        
+        // Sync timeline block visuals
+        Timeline.setSelectedSubtitles([...selectedSubIds], activeSubId);
         
         // Cache input references for high-performance dragging/editing updates
-        cacheActiveCardInputs(id);
+        cacheActiveCardInputs(activeSubId);
         
         // Highlight in sidebar
         document.querySelectorAll('.subtitle-card').forEach(card => {
-            if (card.dataset.id === id) {
+            const cid = card.dataset.id;
+            if (cid === activeSubId) {
                 card.classList.add('active');
                 card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
             } else {
                 card.classList.remove('active');
             }
+            if (selectedSubIds.has(cid)) {
+                card.classList.add('selected');
+            } else {
+                card.classList.remove('selected');
+            }
         });
+    }
+    
+    function selectSubtitle(id, jumpToStart = false) {
+        applySelection({ id, ctrlKey: false, shiftKey: false });
         
-        if (jumpToStart) {
+        if (jumpToStart && id) {
             const sub = subtitles.find(s => s.id === id);
             if (sub) {
                 MediaPlayer.seek(sub.start);
@@ -530,12 +576,28 @@ document.addEventListener('DOMContentLoaded', () => {
         if (index === -1) return;
         
         subtitles.splice(index, 1);
-        pushUndoState();
-        sortAndRefreshSubtitles();
+        selectedSubIds.delete(id);
         
         if (activeSubId === id) {
             activeSubId = null;
         }
+    }
+    
+    function deleteSelectedSubtitles() {
+        if (selectedSubIds.size === 0 && !activeSubId) return;
+        
+        const idsToDelete = selectedSubIds.size > 0 ? [...selectedSubIds] : [activeSubId];
+        idsToDelete.forEach(id => {
+            const index = subtitles.findIndex(s => s.id === id);
+            if (index !== -1) subtitles.splice(index, 1);
+        });
+        
+        selectedSubIds.clear();
+        activeSubId = null;
+        
+        pushUndoState();
+        sortAndRefreshSubtitles();
+        Timeline.setSelectedSubtitles([], null);
     }
     
     // Split block at current playhead position
@@ -692,10 +754,10 @@ document.addEventListener('DOMContentLoaded', () => {
         MediaPlayer.seek(time);
     });
     
-    Timeline.on('select', (id) => {
+    Timeline.on('select', (data) => {
         // Automatically pause player during drag operations for smoother rendering
         MediaPlayer.pause();
-        selectSubtitle(id, false);
+        applySelection(data);
     });
     
     Timeline.on('update-sub-times', (data) => {
@@ -719,6 +781,66 @@ document.addEventListener('DOMContentLoaded', () => {
                 pushUndoState();
                 sortAndRefreshSubtitles();
             }
+        }
+    });
+    
+    Timeline.on('update-sub-times-group', (data) => {
+        data.blocks.forEach(blockData => {
+            const sub = subtitles.find(s => s.id === blockData.id);
+            if (sub) {
+                sub.start = blockData.start;
+                sub.end = blockData.end;
+            }
+        });
+        
+        if (data.dragging) {
+            // Update only the active subtitle's card inputs during drag for performance
+            if (cachedActiveCardInputs && activeSubId) {
+                const activeSub = subtitles.find(s => s.id === activeSubId);
+                if (activeSub) {
+                    if (cachedActiveCardInputs.start) cachedActiveCardInputs.start.value = SRT.formatTime(activeSub.start);
+                    if (cachedActiveCardInputs.end) cachedActiveCardInputs.end.value = SRT.formatTime(activeSub.end);
+                }
+            }
+            updateActiveSubtitleHighlight(true);
+        } else {
+            // Commit all moved subtitles and refresh
+            cachedActiveCardInputs = null;
+            pushUndoState();
+            sortAndRefreshSubtitles();
+        }
+    });
+    
+    Timeline.on('select-group', (ids) => {
+        // Apply the rubber-band selection: mark all selected, set active to the last one
+        selectedSubIds = new Set(ids);
+        activeSubId = ids.length > 0 ? ids[ids.length - 1] : null;
+        
+        // Sync timeline block visuals (rubber-band already set selected class live,
+        // but we need to ensure active is correct)
+        Timeline.setSelectedSubtitles([...selectedSubIds], activeSubId);
+        
+        // Cache inputs for the active (last) selected card
+        cacheActiveCardInputs(activeSubId);
+        
+        // Update sidebar cards
+        document.querySelectorAll('.subtitle-card').forEach(card => {
+            const cid = card.dataset.id;
+            if (cid === activeSubId) {
+                card.classList.add('active');
+                card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            } else {
+                card.classList.remove('active');
+            }
+            if (selectedSubIds.has(cid)) {
+                card.classList.add('selected');
+            } else {
+                card.classList.remove('selected');
+            }
+        });
+        
+        if (ids.length > 0) {
+            statusText.textContent = `${ids.length} subtitle${ids.length > 1 ? 's' : ''} selected`;
         }
     });
     
@@ -755,8 +877,8 @@ document.addEventListener('DOMContentLoaded', () => {
     addSubBtn.addEventListener('click', addSubtitleBlock);
     splitSubBtn.addEventListener('click', splitActiveSubtitle);
     deleteSubBtn.addEventListener('click', () => {
-        if (activeSubId) {
-            deleteSubtitle(activeSubId);
+        if (selectedSubIds.size > 0 || activeSubId) {
+            deleteSelectedSubtitles();
         } else {
             statusText.textContent = "Select a subtitle card or block first to delete it.";
         }
@@ -862,10 +984,10 @@ document.addEventListener('DOMContentLoaded', () => {
             MediaPlayer.stepForward(2);
         }
         
-        // Delete or Backspace -> Delete subtitle
-        if ((e.key === 'Delete' || e.key === 'Backspace') && !isEditing && activeSubId) {
+        // Delete or Backspace -> Delete selected subtitles
+        if ((e.key === 'Delete' || e.key === 'Backspace') && !isEditing && (selectedSubIds.size > 0 || activeSubId)) {
             e.preventDefault();
-            deleteSubtitle(activeSubId);
+            deleteSelectedSubtitles();
         }
         
         // Command/Ctrl + S -> Save subtitles
